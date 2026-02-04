@@ -1,0 +1,124 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-02-04T20:00:00+01:00",
+    "name": "Star Rupture",
+    "author": "N30Z@github.com",
+    "description": "StarRupture is a first-person open-world base building game with advanced combat and tons of exploration. Play alone or with up to 4 friends on this sublime and everchanging planet, extract and manage resources, create your complex industrial system, and fight off hordes of alien monsters.",
+    "features": [
+        "steam_disk_space"
+    ],
+    "docker_images": {
+        "ghcr.io\/ptero-eggs\/yolks:wine_latest": "ghcr.io\/ptero-eggs\/yolks:wine_latest"
+    },
+    "file_denylist": [],
+    "startup": "mkdir -p /home/container/.steam/sdk32 /home/container/.steam/sdk64; cp -f /home/container/steamcmd/linux32/steamclient.so /home/container/.steam/sdk32/steamclient.so 2>/dev/null; cp -f /home/container/steamcmd/linux64/steamclient.so /home/container/.steam/sdk64/steamclient.so 2>/dev/null; if [ \"{{AUTO_UPDATE}}\" == \"1\" ]; then /home/container/steamcmd/steamcmd.sh +@sSteamCmdForcePlatformType windows +force_install_dir /home/container +login anonymous +app_update 3809400 validate +quit; fi; xvfb-run --auto-servernum wine ./StarRupture/Binaries/Win64/StarRuptureServerEOS-Win64-Shipping.exe -port={{SERVER_PORT}} -log & SR_PID=$! ; tail -c0 -F ./StarRupture/Saved/Logs/StarRupture.log --pid=$SR_PID",
+    "config": {
+        "files": "{\n  \"DSSettings.txt\": {\n    \"parser\": \"json\",\n    \"find\": {\n      \"SessionName\": \"{{server.build.env.SESSION_NAME}}\",\n      \"SaveGameInterval\": \"{{server.build.env.SAVE_INTERVAL}}\",\n      \"StartNewGame\": \"{{server.build.env.START_NEW}}\",\n      \"LoadSavedGame\": \"{{server.build.env.LOAD_SAVE}}\",\n      \"SaveGameName\": \"{{server.build.env.SAVEGAME_NAME}}\"\n    }\n  }\n}",
+        "startup": "{\n    \"done\": \"OnUpdateSessionComplete(SessionName: GameSession, bWasSuccessful: true\"\n}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# Star Rupture Dedicated Server Installation Script\n# Server Files: /mnt/server\n# Image: ghcr.io/ptero-eggs/yolks:wine_latest\n\nset -e\n\nexport HOME=/mnt/server\nchown -R root:root /mnt\n\nSTEAMCMD_DIR=\"$HOME/steamcmd\"\nSTEAM_APPID=3809400\n\necho \"-----------------------------------------\"\necho \"Star Rupture Dedicated Server Installer\"\necho \"-----------------------------------------\"\n\n## Install dependencies\napt -y update\napt -y --no-install-recommends install curl lib32gcc-s1 ca-certificates tar\n\n## Download and install SteamCMD\ncd /tmp\nmkdir -p \"$STEAMCMD_DIR\"\ncurl -sSL -o steamcmd.tar.gz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz\ntar -xzvf steamcmd.tar.gz -C \"$STEAMCMD_DIR\"\nmkdir -p \"$HOME/steamapps\"\ncd \"$STEAMCMD_DIR\"\n\n## Install Star Rupture via SteamCMD (Windows build for Wine)\n./steamcmd.sh +@sSteamCmdForcePlatformType windows +force_install_dir \"$HOME\" +login anonymous +app_update $STEAM_APPID validate +quit\n\nINSTALL_EXIT_CODE=$?\nif [ $INSTALL_EXIT_CODE -ne 0 ]; then\n    echo \"-------------------------------------------\"\n    echo \"SteamCMD exited with code $INSTALL_EXIT_CODE\"\n    echo \"Possible fix: Delete the manifest files in\"\n    echo \"$HOME/steamapps and try again.\"\n    echo \"-------------------------------------------\"\nfi\n\n## Set up 32 bit libraries\nmkdir -p \"$HOME/.steam/sdk32\"\ncp -v linux32/steamclient.so \"$HOME/.steam/sdk32/steamclient.so\" 2>/dev/null || true\n\n## Set up 64 bit libraries\nmkdir -p \"$HOME/.steam/sdk64\"\ncp -v linux64/steamclient.so \"$HOME/.steam/sdk64/steamclient.so\" 2>/dev/null || true\n\n## Create default DSSettings.txt if it does not exist\nDSSETTINGS=\"$HOME/DSSettings.txt\"\nif [ ! -f \"$DSSETTINGS\" ]; then\n    echo \"Creating default DSSettings.txt...\"\n    cat > \"$DSSETTINGS\" << 'EOFDS'\n{\n    \"SessionName\": \"Star Rupture Server\",\n    \"SaveGameName\": \"\",\n    \"SaveGameInterval\": 300,\n    \"LoadSavedGame\": true,\n    \"StartNewGame\": false\n}\nEOFDS\nfi\n\n## Create SaveGames directory\nmkdir -p \"$HOME/StarRupture/Saved/SaveGames\"\n\necho \"-----------------------------------------\"\necho \"Installation completed.\"\necho \"-----------------------------------------\"",
+            "container": "ghcr.io\/ptero-eggs\/yolks:wine_latest",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "[STEAM] App ID",
+            "description": "Steam App ID for the Star Rupture Dedicated Server.",
+            "env_variable": "STEAM_APPID",
+            "default_value": "3809400",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|in:3809400",
+            "field_type": "text"
+        },
+        {
+            "name": "[STEAM] Windows Install",
+            "description": "Required for Wine-based server. Do not change.",
+            "env_variable": "WINDOWS_INSTALL",
+            "default_value": "1",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "[STEAM] Auto Update",
+            "description": "Automatically update the server via SteamCMD on each start. Set to 1 to enable.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "[SERVER] Server Port",
+            "description": "The port clients connect to. UDP for gameplay, TCP for manage server functionality.",
+            "env_variable": "SERVER_PORT",
+            "default_value": "7777",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|numeric|between:1024,65535",
+            "field_type": "text"
+        },
+        {
+            "name": "[SERVER] Session Name",
+            "description": "Name of the game session displayed to players.",
+            "env_variable": "SESSION_NAME",
+            "default_value": "Star Rupture Server",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:40",
+            "field_type": "text"
+        },
+        {
+            "name": "[SERVER] Savegame Name",
+            "description": "Filename of the save to load. Must exist in the server save directory.",
+            "env_variable": "SAVEGAME_NAME",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "[SERVER] Save Interval",
+            "description": "Time between automatic saves in seconds.",
+            "env_variable": "SAVE_INTERVAL",
+            "default_value": "300",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|numeric|min:60",
+            "field_type": "text"
+        },
+        {
+            "name": "[SERVER] Load Saved Game",
+            "description": "true = Loads an existing save on start. false = Skips loading saved data.",
+            "env_variable": "LOAD_SAVE",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "[SERVER] Start New Savegame",
+            "description": "true = Forces creation of a new world. false = Prevents new save creation. Only set to true once when creating a new world!",
+            "env_variable": "START_NEW",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        }
+    ]
+}
